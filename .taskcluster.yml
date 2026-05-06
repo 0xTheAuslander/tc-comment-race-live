@@ -1,0 +1,40 @@
+version: 1
+reporting: checks-v1
+policy:
+  pullRequests: public_restricted
+  allowComments: collaborators
+autoCancelPreviousChecks: true
+tasks:
+  $let:
+    head_rev:
+      $if: 'tasks_for in ["github-pull-request", "github-issue-comment"]'
+      then: '${event.pull_request.head.sha}'
+      else: '${event.after}'
+    repository:
+      $if: 'tasks_for in ["github-pull-request", "github-issue-comment"]'
+      then: '${event.pull_request.head.repo.html_url}'
+      else: '${event.repository.html_url}'
+  in:
+    $match:
+      '(tasks_for == "github-pull-request" && event["action"] in ["opened", "synchronize"]) || (tasks_for == "github-issue-comment" && event["action"] == "created")':
+        taskId:
+          $eval: 'as_slugid("echo-sha")'
+        deadline:
+          $fromNow: '1 day'
+        taskQueueId: proj-misc/tutorial
+        metadata:
+          name: 'tc-live ${tasks_for} ${event.pull_request.head.sha}'
+          description: 'Self-owned safe repro task for Community-TC comment-trigger SHA binding'
+          owner: '${event.sender.login}@users.noreply.github.com'
+          source: '${event.repository.html_url}'
+        payload:
+          maxRunTime: 1800
+          image: node
+          command:
+            - 'git clone ${repository} repo'
+            - 'cd repo'
+            - 'git config advice.detachedHead false'
+            - 'git checkout ${head_rev}'
+            - 'printf ''tasks_for=%s\n'' ''${tasks_for}'''
+            - 'printf ''event_pull_request_head_sha=%s\n'' ''${event.pull_request.head.sha}'''
+            - 'git rev-parse HEAD | sed ''s/^/checked_out_head=/'''
