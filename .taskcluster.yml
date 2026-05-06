@@ -16,7 +16,7 @@ tasks:
       else: '${event.repository.html_url}'
   in:
     $match:
-      '(tasks_for == "github-pull-request" && event["action"] in ["opened", "synchronize"]) || (tasks_for == "github-issue-comment" && event["action"] == "created")':
+      '(tasks_for == "github-push") || (tasks_for == "github-pull-request" && event["action"] in ["opened", "synchronize"]) || (tasks_for == "github-issue-comment" && event["action"] == "created")':
         taskId:
           $eval: 'as_slugid("echo-sha")'
         deadline:
